@@ -23,15 +23,45 @@ model/route changes:
 .\.venv\Scripts\python.exe export_openapi.py
 ```
 
-## Deterministic scenarios
+## Reset local mock state
 
-Uploads default to `new_dataset` when the catalog is empty and `enrichment`
-otherwise. Tests and local mock exploration may select one of
-`new_dataset`, `new_source`, `enrichment`, `duplicate`, `needs_review`, or
-`failed_job` with the mock-only `X-Mock-Scenario` header. Matched scenarios
-create a fixture catalog target if one does not exist. Jobs are persisted and
-return the selected deterministic outcome; no LLM, embedding, or asynchronous
-matching work is performed.
+`POST /mock/reset` clears all persisted mock submissions, uploaded file bytes,
+jobs, decisions, catalog datasets and entries, and history. It returns
+`204 No Content`; the next non-failed recognized workbook is stored as the
+initial accepted catalog entry. Use this only with the mock API and do not
+expose it on a production or public server.
+
+```powershell
+Invoke-RestMethod -Method Post http://127.0.0.1:8000/mock/reset
+```
+
+## Named workbook fixtures
+
+The mock selects deterministic outcomes from the uploaded file's exact
+case-insensitive basename. Upload the bootstrap workbook first after reset:
+
+| File | Result |
+|---|---|
+| `Jumlah_Penduduk_BPS_2023_Baseline.xlsx` | Accepted initial dataset and audit event |
+| `Jumlah_Penduduk_Menurut_Kabupaten_Kota_2020-2024.xlsx` | `new_dataset` proposal |
+| `Jumlah_Penduduk_Kabupaten_Kota_Sumber_Dukcapil_2024.xlsx` | `new_source` proposal |
+| `Jumlah_Penduduk_dan_Kepadatan_Kabupaten_Kota_2020-2024.xlsx` | `enrichment` proposal adding coverage for 2020-2024 and columns `luas` and `kepadatan` |
+| `Jumlah_Penduduk_Menurut_Kabupaten_Kota_2020-2024_Salinan.xlsx` | `duplicate` proposal |
+| `Jumlah_Penduduk_Kabupaten_Kota_2024_Perlu_Verifikasi.xlsx` | `needs_review` proposal |
+| `Jumlah_Penduduk_Menurut_Kabupaten_Kota_2024.xlsx` | Failed-job path; not a separate verdict |
+
+Unknown basenames return a validation error. The first non-failed upload to an
+empty catalog follows the initial accepted-entry path; for a repeatable
+walkthrough, begin with the named baseline workbook. Matched outcomes use the
+accepted catalog entry as their comparison target. The fixtures are synthetic
+and deterministic: the mock does not infer context from names or workbook
+contents and does not run an LLM, embeddings, vector search, or asynchronous
+matching.
+
+The reset route is intentionally omitted from the published OpenAPI document
+and is not part of the production API contract. See
+[`web/README.md`](../web/README.md#run-the-workflow) and the complete fixture
+notes in [`demo-kit/`](demo-kit/README.md).
 
 ## Tests
 

@@ -9,7 +9,7 @@ from pathlib import PurePosixPath
 from typing import Annotated, Literal
 from urllib.parse import quote
 
-from fastapi import Depends, FastAPI, File, Form, Header, Query, Response, UploadFile, status
+from fastapi import Depends, FastAPI, File, Form, Query, Response, UploadFile, status
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -17,7 +17,6 @@ from fastapi.routing import APIRoute
 
 from app.database import MockStore, get_store
 from app.errors import StoreError
-from app.fixtures import scenario_names
 from app.models import (
     CatalogSearchResult,
     DatasetPage,
@@ -86,6 +85,18 @@ def read_health():
         contract_version=CONTRACT_VERSION,
         features=["queue", "catalog", "history", "report"],
     )
+
+
+@app.post(
+    "/mock/reset",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={},
+    include_in_schema=False,
+    tags=["mock administration"],
+)
+def reset_mock_state(store: MockStore = Depends(get_store)):
+    """Clear local mock data so the next upload exercises the empty-catalog path."""
+    store.reset()
 
 
 @app.get(
@@ -403,7 +414,6 @@ async def create_submission(
     response: Response,
     file: Annotated[UploadFile, File(...)],
     sheet: Annotated[str | None, Form()] = None,
-    x_mock_scenario: Annotated[str | None, Header(include_in_schema=False)] = None,
     store: MockStore = Depends(get_store),
 ):
     file_name = _safe_filename(file.filename)
@@ -414,9 +424,6 @@ async def create_submission(
             "unsupported_media_type",
             "Format file tidak didukung. Unggah workbook .xlsx atau .xls yang valid.",
         )
-    if x_mock_scenario and x_mock_scenario not in scenario_names():
-        raise StoreError(422, "validation_error", "Skenario mock tidak dikenal.")
-
     content = await file.read(MAX_FILE_SIZE + 1)
     if len(content) > MAX_FILE_SIZE:
         raise StoreError(
@@ -434,9 +441,7 @@ async def create_submission(
 
     digest = hashlib.sha256(content).hexdigest()
     try:
-        upload, _ = store.create_submission(
-            file_name, sheet, content, digest, x_mock_scenario
-        )
+        upload, _ = store.create_submission(file_name, sheet, content, digest)
     except ValueError as exc:
         raise StoreError(422, "validation_error", str(exc)) from exc
     response.headers["Location"] = f"/jobs/{upload['job_id']}"

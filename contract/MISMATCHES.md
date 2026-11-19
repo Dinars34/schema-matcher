@@ -29,9 +29,13 @@ interpret this inventory as real-server conformance evidence.
 - Existing prose describes manual verdict/target entry fields and `sha256`
   in an example, but the prior generated schema did not describe all of them.
   The OpenAPI artifact now reflects those documented fields.
-- The mock uses immediate deterministic scenarios instead of real background
-  analysis. `X-Mock-Scenario` is a test-only request header, omitted from
-  published OpenAPI and unsupported by the real-server contract.
+- The mock maps named local workbooks to immediate deterministic fixtures
+  instead of running real background analysis. Filename matching is local
+  test/demo behavior and does not infer context or belong to the production
+  contract.
+- The first non-failed upload to an empty mock catalog is accepted as its
+  initial dataset and creates an audit event; this workflow also needs
+  confirmation against the real-server owner.
 - `new_dataset`/`new_source` become accepted, `enrichment`/`duplicate` become
   merged, and reject becomes rejected. These status transitions follow the
   supplied workflow and are explicitly pending real-server confirmation.

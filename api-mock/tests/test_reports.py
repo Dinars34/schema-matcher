@@ -1,14 +1,13 @@
 import sqlite3
 from datetime import datetime, timezone
 
-from conftest import upload
+from conftest import bootstrap_catalog, upload
 
 
 def test_report_json_filters_and_id_limit(api, xlsx_bytes):
     client, _ = api
-    upload_response = upload(
-        client, xlsx_bytes, headers={"X-Mock-Scenario": "new_dataset"}
-    )
+    bootstrap_catalog(client, xlsx_bytes)
+    upload_response = upload(client, xlsx_bytes, scenario="new_dataset")
     submission_id = upload_response.json()["submission_id"]
 
     report = client.get(

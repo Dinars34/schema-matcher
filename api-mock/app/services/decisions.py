@@ -15,7 +15,7 @@ class DecisionStore(Protocol):
 
     def _json(self, value: Any) -> str: ...
 
-    def _source_from_card(self) -> str | None: ...
+    def _source_from_card(self, incoming: dict[str, Any]) -> str | None: ...
 
     def _snapshot(self, entry: sqlite3.Row) -> dict[str, Any]: ...
 
@@ -101,7 +101,7 @@ def apply_decision(
                     (dataset_id, dataset_name),
                 )
                 after = {
-                    "source": store._source_from_card(),
+                    "source": store._source_from_card(incoming),
                     "years": incoming["years"],
                     "columns": [column for column in incoming["columns"]],
                 }
@@ -120,7 +120,7 @@ def apply_decision(
                 if final_verdict == "new_source":
                     new_entry_id = f"ent_{uuid.uuid4().hex[:12]}"
                     after = {
-                        "source": store._source_from_card(),
+                        "source": store._source_from_card(incoming),
                         "years": incoming["years"],
                         "columns": incoming["columns"],
                     }

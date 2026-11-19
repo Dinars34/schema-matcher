@@ -50,7 +50,9 @@ export default defineConfig({
       url: `http://127.0.0.1:${webPort}`,
       reuseExistingServer: false,
       timeout: 120_000,
-      env: { API_TARGET: `http://127.0.0.1:${apiPort}` },
+      env: {
+        API_TARGET: `http://127.0.0.1:${apiPort}`,
+      },
     },
   ],
   globalTeardown: './e2e/globalTeardown.ts',

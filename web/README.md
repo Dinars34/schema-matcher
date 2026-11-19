@@ -29,6 +29,37 @@ $env:API_TARGET = "http://127.0.0.1:8001"
 npm --prefix web run dev
 ```
 
+## Run the workflow
+
+The app has one UI mode. Start the mock API using
+[api-mock/README.md](../api-mock/README.md), then start Vite with the normal
+`npm run dev` command above and open `http://localhost:5173/upload`.
+
+For a repeatable local walkthrough, reset only the local mock API from
+PowerShell:
+
+```powershell
+Invoke-RestMethod -Method Post http://127.0.0.1:8000/mock/reset
+```
+
+Upload `Jumlah_Penduduk_BPS_2023_Baseline.xlsx` from
+`api-mock/demo-kit/workbooks/` first. The mock stores the first non-failed
+workbook as an accepted initial catalog entry. Then upload the named files in
+that folder to see the `new_dataset`, `new_source`, `enrichment`, `duplicate`,
+and `needs_review` proposals, or the separate failed-job path. No scenario
+selector or request header is involved. Set a reviewer name under
+**Pengaturan** before accepting or rejecting proposals. After accepting,
+open **Katalog**, select an entry, and choose **Lihat Riwayat Audit** to review
+the recorded before/after state.
+
+The mock maps fixture basenames to deterministic responses for repeatability;
+it does not infer context from workbook contents and does not run LLM,
+embedding, or vector-matching code. These files are synthetic examples for UI
+and workflow demonstrations, not evidence of production model accuracy.
+`POST /mock/reset` is local mock administration, omitted from public OpenAPI,
+and must not be exposed by a production server. `failed_job` is not a sixth
+business verdict.
+
 For a deployed UI, set `VITE_API_BASE_URL` to the API's reachable base URL
 before building. If the browser calls a different origin, that server must
 allow the UI origin; a same-origin reverse proxy is also suitable. The URL can

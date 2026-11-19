@@ -1,11 +1,25 @@
 import { expect, test } from '@playwright/test';
-import { API_URL, createWorkbook, sha256, uploadFromPage } from './helpers';
+import {
+  API_URL,
+  DEMO_WORKBOOKS,
+  readDemoWorkbook,
+  sha256,
+  uploadBootstrap,
+  uploadFromPage,
+} from './helpers';
+
+test.beforeEach(async ({ request }) => {
+  const response = await request.post(`${API_URL}/mock/reset`);
+  expect(response.status()).toBe(204);
+});
 
 test('uploads a workbook, follows job progress, and reads persisted bytes and proposal', async ({
   page,
   request,
 }) => {
-  const { bytes, submissionId, jobId } = await uploadFromPage(page, 'new_dataset');
+  await uploadBootstrap(request);
+  const { fileName, sheet } = DEMO_WORKBOOKS.newDataset;
+  const { bytes, submissionId, jobId } = await uploadFromPage(page, fileName, sheet);
   await expect(page.locator('.review-summary')).toContainText('Alasan judge');
   await expect(page.locator('.review-summary')).toContainText(
     'Tidak ditemukan dataset yang cukup serupa.',
@@ -30,7 +44,7 @@ test('uploads a workbook, follows job progress, and reads persisted bytes and pr
 
   const params = new URLSearchParams({
     submission_id: submissionId,
-    file_name: 'journey.xlsx',
+    file_name: fileName,
   });
   await page.goto(`/jobs/${jobId}?${params.toString()}`);
   await expect(page.getByRole('heading', { name: 'Schema masuk' })).toBeVisible({
@@ -69,23 +83,84 @@ test('does not show fabricated progress before the job response arrives', async 
   await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '25');
 });
 
-test('shows the server failure state and does not navigate to a proposal', async ({ page }) => {
-  await page.route('**/api/submissions', async (route) => {
-    if (route.request().method() === 'POST') {
-      await route.continue({
-        headers: { ...route.request().headers(), 'X-Mock-Scenario': 'failed_job' },
-      });
-    } else {
-      await route.continue();
-    }
-  });
+test('uploads the bootstrap workbook as the first entry in an empty catalog', async ({
+  page,
+  request,
+}) => {
+  const { fileName, sheet } = DEMO_WORKBOOKS.bootstrap;
+  const { submissionId } = await uploadFromPage(page, fileName, sheet);
+  const submissionResponse = await request.get(`${API_URL}/submissions/${submissionId}`);
+  const submission = await submissionResponse.json();
+  expect(submission.status).toBe('accepted');
+  expect(submission.proposal.verdict).toBe('new_dataset');
+  const datasets = await request.get(`${API_URL}/catalog/datasets`);
+  expect((await datasets.json()).total).toBe(1);
+});
+
+test('named matching workbooks select their proposal through the standard UI', async ({
+  page,
+  request,
+}) => {
+  await uploadBootstrap(request);
+  const fixtures = [
+    {
+      ...DEMO_WORKBOOKS.newSource,
+      verdict: 'new_source',
+      reason: 'Struktur sesuai dengan dataset yang ada dan sumber berbeda.',
+    },
+    {
+      ...DEMO_WORKBOOKS.enrichment,
+      verdict: 'enrichment',
+      reason: 'Kolom luas dan kepadatan serta periode 2020-2024 memperkaya entri yang cocok.',
+    },
+    {
+      ...DEMO_WORKBOOKS.duplicate,
+      verdict: 'duplicate',
+      reason: 'Data dan periode sudah tercakup pada entri yang cocok.',
+    },
+  ];
+
+  for (const fixture of fixtures) {
+    const { submissionId } = await uploadFromPage(page, fixture.fileName, fixture.sheet);
+    const response = await request.get(`${API_URL}/submissions/${submissionId}`);
+    expect((await response.json()).proposal.verdict).toBe(fixture.verdict);
+    await expect(page.locator('.review-summary')).toContainText(fixture.reason);
+  }
+});
+
+test('shows an explicit server validation error for an unknown workbook name', async ({
+  page,
+}) => {
+  const bytes = readDemoWorkbook(DEMO_WORKBOOKS.newDataset.fileName);
   await page.goto('/upload');
   await page.locator('#fi').setInputFiles({
-    name: 'failed.xlsx',
+    name: 'Jumlah_Penduduk_Provinsi_Tidak_Terdaftar.xlsx',
     mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    buffer: createWorkbook(),
+    buffer: bytes,
   });
+  await page.locator('#sh').selectOption(DEMO_WORKBOOKS.newDataset.sheet);
+  await page.getByRole('button', { name: 'Mulai analisis' }).click();
+  await expect(page.getByRole('alert')).toContainText('Nama file tidak dikenali');
+  await expect(page).toHaveURL(/\/upload$/);
+});
+
+test('shows the server failure state and does not navigate to a proposal', async ({ page }) => {
+  const { fileName, sheet } = DEMO_WORKBOOKS.failedJob;
+  await uploadBootstrap(page.request);
+  await page.goto('/upload');
+  await page.locator('#fi').setInputFiles({
+    name: fileName,
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: readDemoWorkbook(fileName),
+  });
+  await expect(page.locator('#sh')).toHaveValue(sheet);
   await page.getByRole('button', { name: 'Mulai analisis' }).click();
   await expect(page.getByText('Analisis gagal:')).toBeVisible({ timeout: 15_000 });
   await expect(page).toHaveURL(/\/jobs\//);
+});
+
+test('uses the single standard upload mode without demo controls', async ({ page }) => {
+  await page.goto('/upload');
+  await expect(page.locator('#mock-scenario')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Reset data demo/ })).toHaveCount(0);
 });

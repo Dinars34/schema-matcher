@@ -75,7 +75,7 @@ export default function ReportPage() {
             id="report-format"
             value={format}
             onChange={(event) => setFormat(event.target.value as ReportFormat)}
-            style={{ width: '100%', padding: '8px', borderRadius: 'var(--r2)', border: '1px solid var(--border)' }}
+            style={{ width: '100%', padding: '8px', borderRadius: 'var(--r2)', border: '1px solid var(--bd)' }}
           >
             <option value="xlsx">Excel Workbook (.xlsx)</option>
             <option value="csv">Comma-Separated Values (.csv)</option>
@@ -90,7 +90,7 @@ export default function ReportPage() {
             id="report-status"
             value={status}
             onChange={(event) => setStatus(event.target.value as typeof status)}
-            style={{ width: '100%', padding: '8px', borderRadius: 'var(--r2)', border: '1px solid var(--border)' }}
+            style={{ width: '100%', padding: '8px', borderRadius: 'var(--r2)', border: '1px solid var(--bd)' }}
           >
             <option value="">Semua status</option>
             <option value="processing">processing</option>
@@ -109,7 +109,7 @@ export default function ReportPage() {
             id="report-verdict"
             value={verdict}
             onChange={(event) => setVerdict(event.target.value as typeof verdict)}
-            style={{ width: '100%', padding: '8px', borderRadius: 'var(--r2)', border: '1px solid var(--border)' }}
+            style={{ width: '100%', padding: '8px', borderRadius: 'var(--r2)', border: '1px solid var(--bd)' }}
           >
             <option value="">Semua verdict</option>
             <option value="new_dataset">new_dataset</option>

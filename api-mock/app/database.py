@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Generator
 
-from .fixtures import scenario_for
+from .fixtures import scenario_for_filename
 from .errors import StoreError
 from .models import DecisionRequest
 from .services.decisions import apply_decision
@@ -126,6 +126,19 @@ class MockStore:
                 """
             )
 
+    def reset(self) -> None:
+        with self._connection() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            for table in (
+                "history",
+                "decisions",
+                "jobs",
+                "entries",
+                "datasets",
+                "submissions",
+            ):
+                conn.execute(f"DELETE FROM {table}")
+
     @staticmethod
     def _now() -> str:
         return datetime.now(timezone.utc).isoformat()
@@ -135,7 +148,10 @@ class MockStore:
         return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
 
     def _seed_match_target(self, conn: sqlite3.Connection) -> sqlite3.Row:
-        entry = conn.execute("SELECT * FROM entries ORDER BY entry_id LIMIT 1").fetchone()
+        entry = conn.execute(
+            """SELECT * FROM entries WHERE status = 'accepted'
+               ORDER BY file_name COLLATE NOCASE, entry_id LIMIT 1"""
+        ).fetchone()
         if entry:
             return entry
         dataset_id = f"ds_{uuid.uuid4().hex[:12]}"
@@ -153,7 +169,7 @@ class MockStore:
                 entry_id,
                 dataset_id,
                 "fixture_existing.xlsx",
-                "Mock fixture",
+                "Badan Pusat Statistik",
                 "accepted",
                 self._json([2023]),
                 self._json([{"name": "jumlah", "data_type": "number"}]),
@@ -186,16 +202,21 @@ class MockStore:
         sheet: str | None,
         file_bytes: bytes,
         sha256: str,
-        scenario_name: str | None = None,
     ) -> tuple[dict[str, Any], dict[str, Any]]:
         submission_id = f"sub_{uuid.uuid4().hex[:12]}"
         job_id = f"job_{uuid.uuid4().hex[:12]}"
         uploaded_at = self._now()
         with self._connection() as conn:
             catalog_empty = conn.execute("SELECT 1 FROM datasets LIMIT 1").fetchone() is None
-            scenario = scenario_for(
-                scenario_name or ("new_dataset" if catalog_empty else "enrichment")
-            )
+            scenario = scenario_for_filename(file_name)
+            bootstrap = catalog_empty and scenario["job_status"] != "failed"
+            if bootstrap:
+                scenario = {
+                    **scenario,
+                    "verdict": "new_dataset",
+                    "reason": "Katalog kosong; dataset awal disimpan otomatis.",
+                    "job_message": "Dataset awal berhasil disimpan ke katalog.",
+                }
             target = None
             if scenario["verdict"] in {"new_source", "enrichment", "duplicate", "needs_review"}:
                 target = self._seed_match_target(conn)
@@ -208,7 +229,11 @@ class MockStore:
                 "incoming": incoming,
                 "matched": matched,
             }
-            status = "processing" if scenario["job_status"] == "failed" else "draft"
+            status = (
+                "processing"
+                if scenario["job_status"] == "failed"
+                else "accepted" if bootstrap else "draft"
+            )
             conn.execute(
                 """INSERT INTO submissions
                    (id, file_name, sheet, size_bytes, sha256, uploaded_at, status, verdict,
@@ -230,6 +255,35 @@ class MockStore:
                     sqlite3.Binary(file_bytes),
                 ),
             )
+            if bootstrap:
+                dataset_id = f"ds_{uuid.uuid4().hex[:12]}"
+                entry_id = f"ent_{uuid.uuid4().hex[:12]}"
+                snapshot = {
+                    "source": incoming.get("source"),
+                    "years": incoming["years"],
+                    "columns": incoming["columns"],
+                }
+                conn.execute(
+                    "INSERT INTO datasets (dataset_id, name) VALUES (?, ?)",
+                    (dataset_id, f"Dataset {file_name}"),
+                )
+                self._insert_entry(
+                    conn, entry_id, dataset_id, file_name, snapshot, "accepted"
+                )
+                conn.execute(
+                    """INSERT INTO history
+                       (event_id, entry_id, submission_id, action, decided_by,
+                        decided_at, before_json, after_json)
+                       VALUES (?, ?, ?, ?, NULL, ?, NULL, ?)""",
+                    (
+                        f"evt_{uuid.uuid4().hex[:12]}",
+                        entry_id,
+                        submission_id,
+                        "new_dataset",
+                        uploaded_at,
+                        self._json(snapshot),
+                    ),
+                )
             conn.execute(
                 """INSERT INTO jobs (job_id, submission_id, status, progress, message, created_at)
                    VALUES (?, ?, ?, ?, ?, ?)""",
@@ -357,8 +411,8 @@ class MockStore:
         return apply_decision(self, submission_id, decision)
 
     @staticmethod
-    def _source_from_card() -> str | None:
-        return None
+    def _source_from_card(incoming: dict[str, Any]) -> str | None:
+        return incoming.get("source")
 
     @staticmethod
     def _snapshot(entry: sqlite3.Row) -> dict[str, Any]:

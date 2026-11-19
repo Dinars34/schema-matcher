@@ -5,6 +5,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.database import MockStore, get_store
+from app.fixtures import FIXTURE_FILENAMES
 from app.main import app
 
 
@@ -39,7 +40,11 @@ def valid_xlsx() -> bytes:
     return buffer.getvalue()
 
 
-def upload(client, payload, name="report.xlsx", headers=None):
+def upload(client, payload, name=None, headers=None, scenario=None):
+    if scenario is not None:
+        name = FIXTURE_FILENAMES[scenario]
+    if name is None:
+        name = FIXTURE_FILENAMES["new_dataset"]
     return client.post(
         "/submissions",
         files={
@@ -52,6 +57,17 @@ def upload(client, payload, name="report.xlsx", headers=None):
         data={"sheet": "Data"},
         headers=headers or {},
     )
+
+
+def bootstrap_catalog(client, payload):
+    response = upload(client, payload, scenario="bootstrap")
+    assert response.status_code == 202
+    submission = client.get(
+        f"/submissions/{response.json()['submission_id']}"
+    ).json()
+    assert submission["status"] == "accepted"
+    assert client.get("/catalog/datasets").json()["total"] == 1
+    return response
 
 
 @pytest.fixture

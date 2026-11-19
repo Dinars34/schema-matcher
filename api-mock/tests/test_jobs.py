@@ -1,6 +1,6 @@
 import pytest
 
-from conftest import upload
+from conftest import bootstrap_catalog, upload
 
 
 @pytest.mark.parametrize(
@@ -16,10 +16,11 @@ from conftest import upload
 )
 def test_scenario_and_job_results_are_persisted(api, xlsx_bytes, scenario, job_status, verdict):
     client, store = api
+    bootstrap_catalog(client, xlsx_bytes)
     response = upload(
         client,
         xlsx_bytes,
-        headers={"X-Mock-Scenario": scenario},
+        scenario=scenario,
     )
     assert response.status_code == 202
     upload_body = response.json()

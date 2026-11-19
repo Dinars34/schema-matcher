@@ -45,6 +45,10 @@ Contract errors use `ErrorResponse`:
 Request validation errors use the same top-level shape and place FastAPI's
 validation issue objects in `details`.
 
+The development mock also implements `POST /mock/reset` to clear its local
+state. This mock-administration route is intentionally omitted from the
+published OpenAPI contract and must not be exposed by a production server.
+
 ## Upload and jobs
 
 `POST /submissions` accepts multipart `file` and optional `sheet`. Only valid
@@ -105,3 +109,7 @@ locking or transaction behavior has been integration-tested.
 The mock returns named deterministic fixtures only. The real server remains
 responsible for workbook interpretation, Indonesian meaning generation, schema
 card generation/validation, BGE-M3 embeddings, vector search, and LLM judgment.
+For local demonstrations, the mock maps dedicated workbook basenames to these
+fixtures; the file-to-outcome mapping is not part of the production contract.
+When the catalog is empty, the first non-failed upload is stored as the initial
+accepted dataset and creates an audit-history event.

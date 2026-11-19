@@ -1,20 +1,26 @@
 import { expect, test } from '@playwright/test';
-import { API_URL, createWorkbook } from './helpers';
+import { API_URL, DEMO_WORKBOOKS, readDemoWorkbook, uploadBootstrap } from './helpers';
+
+test.beforeEach(async ({ request }) => {
+  const response = await request.post(`${API_URL}/mock/reset`);
+  expect(response.status()).toBe(204);
+});
 
 test('browses dataset to entry history and downloads a filtered report', async ({
   page,
   request,
 }) => {
+  await uploadBootstrap(request);
+  const { fileName, sheet } = DEMO_WORKBOOKS.newDataset;
   const uploadResponse = await request.post(`${API_URL}/submissions`, {
     multipart: {
       file: {
-        name: 'catalog.xlsx',
+        name: fileName,
         mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        buffer: createWorkbook(),
+        buffer: readDemoWorkbook(fileName),
       },
-      sheet: 'Data',
+      sheet,
     },
-    headers: { 'X-Mock-Scenario': 'new_dataset' },
   });
   expect(uploadResponse.status()).toBe(202);
   const upload = await uploadResponse.json();
@@ -36,7 +42,7 @@ test('browses dataset to entry history and downloads a filtered report', async (
     );
     const entryPage = await response.json();
     const matchingEntry = entryPage.items.find(
-      (entry: { file_name: string; entry_id: string }) => entry.file_name === 'catalog.xlsx',
+      (entry: { file_name: string; entry_id: string }) => entry.file_name === fileName,
     );
     if (matchingEntry) {
       entryId = matchingEntry.entry_id;
@@ -51,12 +57,12 @@ test('browses dataset to entry history and downloads a filtered report', async (
   if (!entryId) throw new Error('The uploaded entry was not found in the catalog.');
 
   await page.goto('/catalog');
-  await page.getByLabel('Cari dataset').fill('catalog.xlsx');
-  const datasetButton = page.getByRole('button', { name: /Dataset catalog\.xlsx/ });
+  await page.getByLabel('Cari dataset').fill(fileName);
+  const datasetButton = page.getByRole('button', { name: `Dataset ${fileName}` });
   await expect(datasetButton).toHaveCount(1);
   await datasetButton.click();
   await expect(datasetButton).toHaveAttribute('aria-pressed', 'true');
-  const entryButton = page.getByRole('button', { name: /^catalog\.xlsx accepted/ });
+  const entryButton = page.getByRole('button', { name: new RegExp(`^${fileName} accepted`) });
   await expect(entryButton).toBeVisible();
   await entryButton.click();
   await expect(entryButton).toHaveAttribute('aria-pressed', 'true');

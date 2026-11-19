@@ -24,8 +24,11 @@ All notable changes to the Schema Matcher API contract are documented here.
 - Mock decision status transitions follow the supplied workflow:
   `new_dataset`/`new_source` → `accepted`, `enrichment`/`duplicate` → `merged`,
   and reject → `rejected`.
-- The mock has a test-only `X-Mock-Scenario` header, excluded from OpenAPI; it
-  is not part of the v1.1.0 production contract.
+- Local mock outcomes are selected by dedicated workbook basenames; no
+  scenario-selection header is part of the upload API. The mock-only reset
+  endpoint is omitted from published OpenAPI.
+- The first non-failed upload to an empty mock catalog creates an accepted
+  initial dataset and audit event without a reviewer decision.
 - These clarifications are not claims of real-server support. See
   [MISMATCHES.md](MISMATCHES.md).
 

@@ -1,14 +1,21 @@
 import { expect, test } from '@playwright/test';
-import { API_URL, uploadFromPage } from './helpers';
+import { API_URL, DEMO_WORKBOOKS, uploadBootstrap, uploadFromPage } from './helpers';
+
+test.beforeEach(async ({ request }) => {
+  const response = await request.post(`${API_URL}/mock/reset`);
+  expect(response.status()).toBe(204);
+});
 
 test('requires a reviewer name, resolves needs-review, and refreshes the queue badge', async ({
   page,
   request,
 }) => {
+  await uploadBootstrap(request);
   await page.goto('/settings');
   await page.locator('#reviewer-name').fill('');
 
-  const { submissionId } = await uploadFromPage(page, 'needs_review', 'review.xlsx');
+  const { fileName, sheet } = DEMO_WORKBOOKS.needsReview;
+  const { submissionId } = await uploadFromPage(page, fileName, sheet);
   await expect(page.locator('.review-summary')).toContainText('Alasan judge');
   await expect(page.locator('.review-summary')).toContainText(
     'Hasil pencocokan memerlukan peninjauan manual.',
