@@ -1,0 +1,17 @@
+.git
+.env
+.env.*
+!.env.example
+**/.venv
+**/venv
+**/__pycache__
+*.pyc
+.pytest_cache
+**/node_modules
+**/dist
+web/out
+api-mock/data
+storage
+backend/benchmark_out
+demo_files
+docs

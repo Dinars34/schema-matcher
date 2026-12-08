@@ -1,0 +1,84 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-demo}
+      POSTGRES_DB: postgres
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      SCHEMAIT_DB_URL: ${SCHEMAIT_DB_URL:-postgresql://postgres:demo@postgres:5432/postgres}
+      SCHEMAIT_DB_SCHEMA: ${SCHEMAIT_DB_SCHEMA:-schemait}
+      CHAT_PROVIDER: ${CHAT_PROVIDER:-google}
+      CHAT_MODEL: ${CHAT_MODEL:-gemma-4-26b-a4b-it}
+      EMBED_PROVIDER: ${EMBED_PROVIDER:-google}
+      EMBED_MODEL: ${EMBED_MODEL:-gemini-embedding-001}
+      EMBED_DIM: ${EMBED_DIM:-1024}
+      SIM_THRESHOLD: ${SIM_THRESHOLD:-0.60}
+      NUM_PREDICT: ${NUM_PREDICT:-2048}
+      OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      dockerfile: docker/web.Dockerfile
+    environment:
+      API_UPSTREAM: backend:8000
+    ports:
+      - "5173:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+  api-mock:
+    profiles: ["mock"]
+    build:
+      context: .
+      dockerfile: docker/api-mock.Dockerfile
+    volumes:
+      - mockdata:/app/data
+    ports:
+      - "127.0.0.1:8001:8000"
+    restart: unless-stopped
+
+  web-mock:
+    profiles: ["mock"]
+    build:
+      context: .
+      dockerfile: docker/web.Dockerfile
+    environment:
+      API_UPSTREAM: api-mock:8000
+    ports:
+      - "5174:80"
+    depends_on:
+      - api-mock
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  mockdata:

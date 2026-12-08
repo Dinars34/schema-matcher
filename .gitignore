@@ -1,10 +1,22 @@
-.venv/
-__pycache__/
-*.pyc
-api-mock/data/
-node_modules/
-out/
-dist/
+# Environments & Secrets
 .env
+.env.*
+!.env.example
 
+# Python
+**/.venv/
+**/venv/
+**/__pycache__/
+*.pyc
+.pytest_cache/
+
+# Node / Frontend
+**/node_modules/
+**/dist/
+web/out/
+
+# Local runtime artifacts & uploads
+api-mock/data/
 storage/uploads/
+backend/benchmark_out/
+*.log
