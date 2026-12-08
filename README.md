@@ -106,15 +106,17 @@ Jika laptop Anda memiliki GPU memadai dan ingin menghitung vektor *embedding* se
 
 ## Uji Coba Langsung dengan Data Contoh (`demo_files/`)
 
-Folder `demo_files/` berisi **7 berkas Excel sintetis** (bukan data rahasia instansi) yang siap langsung Anda unggah di halaman **Unggah** (`http://localhost:5173`):
+Folder `demo_files/` berisi **7 berkas Excel sintetis** (bukan data rahasia instansi) yang siap langsung Anda unggah secara berurutan di halaman **Unggah** (`http://localhost:5173`). Rincian lengkap kolom, tahun, serta urutan tindakan tersedia di [demo_files/README.md](demo_files/README.md):
 
 1. **`Prevalensi_Stunting_Provinsi_SSGI_2021-2024.xlsx`** — Mengisi katalog awal (*auto-accepted*).
-2. **`Data_Stunting_Provinsi_Lengkap_SSGI_2025.xlsx`** — Sistem mendeteksi pengayaan tahun `2025` dan kolom baru (**`enrichment`**). Klik **Terima**.
-3. **`Rekap_Stunting_Prov_SSGI_Final_v2.xlsx`** — Nama berkas berbeda, tetapi sistem mengenalinya sebagai duplikat (**`duplicate`**).
-4. **`Prevalensi_Stunting_Provinsi_SKI_2023.xlsx`** — Sistem mengenali indikator sama dengan sumber survei baru (**`new_source`**).
-5. **`Prevalensi_Underweight_Balita_Provinsi_SSGI_2024.xlsx`** — Struktur kolom identik dengan *Stunting*, tetapi sistem membedakan indikatornya (**`new_dataset`** untuk *Underweight*).
+2. **`Data_Stunting_Provinsi_Lengkap_SSGI_2025.xlsx`** — Pengayaan tahun `2025` + kolom `nama_provinsi` (**`enrichment`**). Klik **Terima**.
+3. **`Rekap_Stunting_Prov_SSGI_Final_v2.xlsx`** — Nama berkas berbeda, terdeteksi sebagai duplikat (**`duplicate`**).
+4. **`Prevalensi_Stunting_Provinsi_SKI_2023.xlsx`** — Indikator sama dari sumber survei baru (**`new_source`**). Klik **Terima**.
+5. **`Data_Stunting_Kabupaten_Kota_SSGI_2024.xlsx`** — Indikator sama pada tingkat wilayah **Kabupaten/Kota** (**`needs_review`**).
+6. **`Matriks_Stunting_Provinsi_SSGI_2023-2025.xlsx`** — Menguji ekstraksi skema tabel format matriks tahun (`tahun_2023`–`tahun_2025`).
+7. **`Prevalensi_Underweight_Balita_Provinsi_SSGI_2024.xlsx`** — Struktur kolom identik dengan *Stunting*, tetapi sistem membedakan indikatornya (**`new_dataset`**).
 
-Setelah menerima/menolak proposal, cek halaman **Katalog**, **Riwayat**, dan **Laporan** (ekspor CSV/XLSX).
+Setelah menerima/menolak proposal, cek menu **Katalog** (serta **Lihat Riwayat Audit**) dan **Ekspor laporan** (CSV/XLSX).
 
 ---
 
